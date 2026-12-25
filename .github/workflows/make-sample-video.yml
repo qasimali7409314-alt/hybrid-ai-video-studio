@@ -1,0 +1,37 @@
+name: Make 1 Minute Moral Story Sample
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/make-sample-video.yml'
+      - 'make_sample.py'
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install free tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q edge-tts pillow numpy
+      - name: Render lip-sync moral story
+        run: python make_sample.py
+      - name: Verify MP4
+        run: ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height -of default=noprint_wrappers=1 hybrid-sample-1min.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hybrid-sample-1min
+          path: hybrid-sample-1min.mp4
+      - name: Publish MP4 release link
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="moral-story-sample-${{ github.run_number }}"
+          gh release create "$TAG" hybrid-sample-1min.mp4 --title "The Little Lamp - 1 Minute Moral Story Sample" --notes "1-minute movie-like moral story. Character lip-sync driven by the actual voice waveform. Hybrid free services: Edge TTS voice, Pollinations cinematic background, GitHub Actions rendering, FFmpeg. Moral: Small kindness can light the way for everyone."
+          echo "MP4: https://github.com/${{ github.repository }}/releases/download/$TAG/hybrid-sample-1min.mp4" >> "$GITHUB_STEP_SUMMARY"
