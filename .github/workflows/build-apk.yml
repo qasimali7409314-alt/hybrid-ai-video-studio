@@ -26,7 +26,7 @@ jobs:
           ZIP=$(ls *.zip | sort -r | head -n 1)
           echo "Using $ZIP"
           mkdir -p app-src
-          unzip -q -o "$ZIP" -d app-src
+          unzip -q -o "$ZIP" -d app-src && python3 patch_hybrid.py app-src
           find app-src -maxdepth 3 | head -n 100
           INDEX=$(find app-src -name index.html -not -path '*/node_modules/*' -not -path '*/platforms/*' | awk '{print gsub(/\//,"/"), $0}' | sort -n | head -n 1 | cut -d' ' -f2-)
           test -n "$INDEX"
@@ -85,7 +85,7 @@ jobs:
           set -e
           ZIP=$(ls *.zip | sort -r | head -n 1)
           mkdir -p app-src _site
-          unzip -q -o "$ZIP" -d app-src
+          unzip -q -o "$ZIP" -d app-src && python3 patch_hybrid.py app-src
           INDEX=$(find app-src -name index.html -not -path '*/node_modules/*' -not -path '*/platforms/*' | awk '{print length, $0}' | sort -n | head -n 1 | cut -d' ' -f2-)
           test -n "$INDEX"
           WEB=$(dirname "$INDEX")
