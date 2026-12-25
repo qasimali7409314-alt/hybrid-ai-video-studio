@@ -1,0 +1,70 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Build debug APK from Hybrid zip
+        run: |
+          set -e
+          ZIP=$(ls *.zip | sort -r | head -n 1)
+          echo "Using $ZIP"
+          mkdir -p app-src
+          unzip -q -o "$ZIP" -d app-src
+          find app-src -maxdepth 3 | head -n 100
+          INDEX=$(find app-src -name index.html -not -path '*/node_modules/*' -not -path '*/platforms/*' | awk '{print gsub(/\//,"/"), $0}' | sort -n | head -n 1 | cut -d' ' -f2-)
+          test -n "$INDEX"
+          WEB=$(dirname "$INDEX")
+          echo "Web dir: $WEB"
+          mkdir -p build-app/dist
+          cp -r "$WEB"/. build-app/dist/
+          cd build-app
+          printf '%s' '{"name":"hybrid-ai-video-studio","version":"7.0.0","private":true}' > package.json
+          npm install @capacitor/core@^7 @capacitor/android@^7 --no-audit --no-fund
+          npm install -D @capacitor/cli@^7 --no-audit --no-fund
+          printf '%s' '{"appId":"com.qa.hybridvideostudio","appName":"Hybrid AI Video Studio","webDir":"dist"}' > capacitor.config.json
+          npx cap add android
+          npx cap sync android
+          python3 - <<'PY'
+          import pathlib
+          p=pathlib.Path('android/app/src/main/AndroidManifest.xml')
+          s=p.read_text()
+          perms=['android.permission.INTERNET','android.permission.RECORD_AUDIO','android.permission.MODIFY_AUDIO_SETTINGS','android.permission.READ_MEDIA_VIDEO','android.permission.READ_MEDIA_AUDIO','android.permission.READ_MEDIA_IMAGES']
+          add=''.join(f'<uses-permission android:name="{x}" />\n' for x in perms if x not in s)
+          if add:
+              s=s.replace('</manifest>', add+'</manifest>')
+              p.write_text(s)
+          print(p.read_text())
+          PY
+          cd android
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../../Hybrid-AI-Video-Studio.apk
+          ls -lh ../../Hybrid-AI-Video-Studio.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hybrid-AI-Video-Studio-APK
+          path: Hybrid-AI-Video-Studio.apk
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: hybrid-v7.${{ github.run_number }}
+          name: Hybrid AI Video Studio v7.${{ github.run_number }}
+          files: Hybrid-AI-Video-Studio.apk
+          body: |
+            Hybrid AI Video Studio by QA - Android APK. Download Hybrid-AI-Video-Studio.apk below and install on Android (allow install from browser if asked).
