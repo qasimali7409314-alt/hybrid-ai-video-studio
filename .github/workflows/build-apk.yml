@@ -68,3 +68,36 @@ jobs:
           files: Hybrid-AI-Video-Studio.apk
           body: |
             Hybrid AI Video Studio by QA - Android APK. Download Hybrid-AI-Video-Studio.apk below and install on Android (allow install from browser if asked).
+
+  deploy-web:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract Hybrid www for web QA
+        run: |
+          set -e
+          ZIP=$(ls *.zip | sort -r | head -n 1)
+          mkdir -p app-src _site
+          unzip -q -o "$ZIP" -d app-src
+          INDEX=$(find app-src -name index.html -not -path '*/node_modules/*' -not -path '*/platforms/*' | awk '{print length, $0}' | sort -n | head -n 1 | cut -d' ' -f2-)
+          test -n "$INDEX"
+          WEB=$(dirname "$INDEX")
+          echo "Web dir: $WEB"
+          find "$WEB" -type f | head -n 100
+          grep -RInE "Pollinations|Hugging|huggingface|Flow|voice|Urdu|urdu|generation|limit" "$WEB" --include='*.html' --include='*.js' | head -n 200 || true
+          cp -r "$WEB"/. _site/
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
